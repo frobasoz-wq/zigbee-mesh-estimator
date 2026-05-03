@@ -1,0 +1,889 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Zigbee Mesh Signal Strength Estimator — zigbee.com.au</title>
+<link href="https://fonts.googleapis.com/css2?family=Syne:wght@400;600;700;800&family=DM+Sans:ital,wght@0,300;0,400;0,500;0,600;1,400&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #C8DCF0;
+    --bg-card: #FFFFFF;
+    --bg-card2: #EBF3FA;
+    --bg-card3: #F0F6FB;
+    --electric: #0077CC;
+    --electric-light: rgba(0,119,204,0.10);
+    --zigbee-red: #E8003D;
+    --router-green: #5A8A6A;
+    --yes-bg: #EAF7EE;
+    --yes-border: #5A9A6A;
+    --yes-text: #1A5A2A;
+    --caveat-bg: #FFF8E8;
+    --caveat-border: #D4960A;
+    --caveat-text: #6A4800;
+    --warn-bg: #FFF0E8;
+    --warn-border: #D46A0A;
+    --warn-text: #5A2800;
+    --no-bg: #FDEEF2;
+    --no-border: #E8003D;
+    --no-text: #7A0020;
+    --text-dark: #141E30;
+    --text-mid: #3A4A60;
+    --text-light: #6A7A90;
+    --border: #C0D0E0;
+    --shadow: rgba(20,40,80,0.10);
+  }
+
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    font-family: 'DM Sans', sans-serif;
+    background: var(--bg);
+    color: var(--text-dark);
+    overflow-x: hidden;
+  }
+
+  body::before {
+    content: '';
+    position: fixed; inset: 0;
+    background-image: radial-gradient(circle, rgba(0,119,204,0.07) 1px, transparent 1px);
+    background-size: 28px 28px;
+    pointer-events: none; z-index: 0;
+  }
+
+  @keyframes slideUp {
+    from { opacity: 0; transform: translateY(20px); }
+    to   { opacity: 1; transform: translateY(0); }
+  }
+  @keyframes fadeDown {
+    from { opacity: 0; transform: translateY(-10px); }
+    to   { opacity: 1; transform: translateY(0); }
+  }
+  @keyframes popIn {
+    from { opacity: 0; transform: scale(0.95); }
+    to   { opacity: 1; transform: scale(1); }
+  }
+
+  .tool-wrapper {
+    position: relative; z-index: 1;
+    max-width: 760px; margin: 0 auto;
+    padding: 34px 20px 48px;
+  }
+
+  /* HEADER */
+  .tool-header { text-align: center; margin-bottom: 28px; animation: fadeDown 0.6s ease both; }
+  .tool-brand {
+    font-family: 'Syne', sans-serif; font-size: 12px; font-weight: 700;
+    letter-spacing: 0.25em; text-transform: uppercase;
+    color: var(--electric); margin-bottom: 12px;
+    display: flex; align-items: center; justify-content: center; gap: 10px;
+  }
+  .tool-brand::before, .tool-brand::after { content: ''; width: 30px; height: 1px; background: var(--electric); opacity: 0.4; }
+  .tool-title { font-family: 'Syne', sans-serif; font-size: clamp(22px, 4vw, 36px); font-weight: 800; line-height: 1.1; color: var(--text-dark); margin-bottom: 10px; }
+  .tool-title span { color: var(--electric); }
+  .tool-subtitle { font-size: 15.5px; color: var(--text-mid); max-width: 520px; margin: 0 auto; line-height: 1.55; }
+
+  /* PROGRESS */
+  .progress-wrap { margin-bottom: 24px; animation: fadeDown 0.6s 0.1s ease both; }
+  .progress-meta { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; }
+  .progress-label { font-family: 'Syne', sans-serif; font-size: 11px; font-weight: 700; letter-spacing: 0.15em; text-transform: uppercase; color: var(--text-light); }
+  .progress-count { font-family: 'Syne', sans-serif; font-size: 12px; font-weight: 700; color: var(--electric); }
+  .progress-track { height: 4px; background: var(--border); border-radius: 4px; overflow: hidden; }
+  .progress-fill { height: 100%; background: linear-gradient(90deg, var(--electric), #00BBDD); border-radius: 4px; transition: width 0.5s cubic-bezier(0.4,0,0.2,1); }
+
+  /* CARD */
+  .tool-card {
+    background: var(--bg-card); border: 1px solid var(--border);
+    border-radius: 18px; padding: 32px 34px 28px;
+    box-shadow: 0 4px 24px var(--shadow);
+    animation: slideUp 0.4s cubic-bezier(0.4,0,0.2,1) both;
+  }
+  .card-eyebrow { font-family: 'Syne', sans-serif; font-size: 11px; font-weight: 700; letter-spacing: 0.2em; text-transform: uppercase; color: var(--electric); margin-bottom: 8px; }
+  .card-question { font-family: 'Syne', sans-serif; font-size: clamp(17px, 2.6vw, 22px); font-weight: 700; color: var(--text-dark); margin-bottom: 6px; line-height: 1.3; }
+  .card-hint { font-size: 14px; color: var(--text-light); margin-bottom: 20px; line-height: 1.5; }
+
+  /* OPTIONS */
+  .options-grid { display: grid; gap: 10px; }
+  .cols-2 { grid-template-columns: repeat(2,1fr); }
+  .cols-1 { grid-template-columns: 1fr; }
+  @media(max-width:520px){ .cols-2 { grid-template-columns: 1fr; } }
+
+  .opt-btn {
+    display: flex; align-items: flex-start; gap: 12px;
+    padding: 14px 16px;
+    background: var(--bg-card2); border: 1.5px solid var(--border);
+    border-radius: 11px; cursor: pointer; transition: all 0.18s;
+    text-align: left; font-family: 'DM Sans', sans-serif;
+    font-size: 14.5px; font-weight: 500; color: var(--text-dark); line-height: 1.35;
+  }
+  .opt-btn:hover { border-color: var(--electric); background: var(--electric-light); transform: translateY(-1px); box-shadow: 0 3px 12px rgba(0,119,204,0.12); }
+  .opt-btn.selected { border-color: var(--electric); background: var(--electric-light); box-shadow: 0 0 0 1px var(--electric); }
+  .opt-emoji { font-size: 22px; flex-shrink: 0; margin-top: 1px; }
+  .opt-sub { font-size: 12.5px; color: var(--text-light); display: block; margin-top: 2px; font-weight: 400; }
+  .opt-check { width: 18px; height: 18px; border-radius: 50%; border: 1.5px solid var(--border); flex-shrink: 0; display: flex; align-items: center; justify-content: center; transition: all 0.18s; margin-left: auto; margin-top: 3px; }
+  .opt-btn.selected .opt-check { background: var(--electric); border-color: var(--electric); }
+  .opt-btn.selected .opt-check::after { content: '✓'; font-size: 10px; color: #fff; font-weight: 700; }
+
+  /* MATERIAL SIGNAL INDICATOR */
+  .signal-bar { display: flex; gap: 3px; margin-top: 5px; }
+  .signal-pip { width: 18px; height: 6px; border-radius: 2px; background: var(--border); }
+  .signal-pip.active { background: currentColor; }
+
+  /* UNIT TOGGLE */
+  .unit-toggle {
+    display: inline-flex; background: var(--bg-card2); border: 1.5px solid var(--border);
+    border-radius: 8px; overflow: hidden; margin-bottom: 16px;
+  }
+  .unit-btn {
+    padding: 7px 20px; font-family: 'Syne', sans-serif; font-size: 13px; font-weight: 700;
+    border: none; cursor: pointer; transition: all 0.18s; color: var(--text-light); background: none;
+  }
+  .unit-btn.active { background: var(--electric); color: #fff; }
+
+  /* AREA GRID */
+  .area-grid { display: grid; grid-template-columns: repeat(2,1fr); gap: 10px; }
+  @media(max-width:480px){ .area-grid { grid-template-columns: 1fr; } }
+
+  /* NAV */
+  .nav-row { display: flex; justify-content: space-between; align-items: center; margin-top: 24px; gap: 12px; }
+  .btn-back { font-family: 'Syne', sans-serif; font-size: 13px; font-weight: 600; color: var(--text-light); background: none; border: none; cursor: pointer; display: flex; align-items: center; gap: 5px; transition: color 0.18s; padding: 10px 0; }
+  .btn-back:hover { color: var(--text-dark); }
+  .btn-next { font-family: 'Syne', sans-serif; font-size: 14px; font-weight: 700; color: #fff; background: linear-gradient(135deg, var(--electric), #00AADE); border: none; border-radius: 10px; padding: 13px 32px; cursor: pointer; transition: all 0.18s; box-shadow: 0 3px 14px rgba(0,119,204,0.28); display: flex; align-items: center; gap: 7px; }
+  .btn-next:hover:not(:disabled) { transform: translateY(-1px); box-shadow: 0 5px 20px rgba(0,119,204,0.38); }
+  .btn-next:disabled { opacity: 0.3; cursor: not-allowed; }
+
+  /* RESULT CARD */
+  .result-card {
+    background: var(--bg-card); border: 1px solid var(--border);
+    border-radius: 18px; padding: 32px 34px 28px;
+    box-shadow: 0 4px 24px var(--shadow);
+    animation: popIn 0.45s cubic-bezier(0.4,0,0.2,1) both;
+  }
+
+  .result-headline { font-family: 'Syne', sans-serif; font-size: clamp(20px,3.5vw,30px); font-weight: 800; color: var(--text-dark); line-height: 1.2; margin-bottom: 6px; }
+  .result-headline span { color: var(--electric); }
+  .result-context { font-size: 14px; color: var(--text-light); margin-bottom: 22px; }
+
+  /* STAT CARDS */
+  .stat-grid { display: grid; grid-template-columns: repeat(3,1fr); gap: 12px; margin-bottom: 24px; }
+  @media(max-width:520px){ .stat-grid { grid-template-columns: 1fr 1fr; } }
+  .stat-card { background: var(--bg-card2); border: 1.5px solid var(--border); border-radius: 12px; padding: 16px 14px; text-align: center; }
+  .stat-value { font-family: 'Syne', sans-serif; font-size: 28px; font-weight: 800; color: var(--electric); line-height: 1; margin-bottom: 4px; }
+  .stat-value.red { color: var(--zigbee-red); }
+  .stat-value.green { color: var(--router-green); }
+  .stat-value.amber { color: var(--caveat-border); }
+  .stat-label { font-family: 'Syne', sans-serif; font-size: 10px; font-weight: 700; letter-spacing: 0.12em; text-transform: uppercase; color: var(--text-light); line-height: 1.3; }
+
+  /* ADVICE SECTIONS */
+  .advice-section { margin-bottom: 20px; }
+  .advice-title { font-family: 'Syne', sans-serif; font-size: 11px; font-weight: 700; letter-spacing: 0.15em; text-transform: uppercase; color: var(--text-light); margin-bottom: 10px; }
+
+  .advice-block {
+    border-radius: 12px; padding: 16px 18px; margin-bottom: 10px;
+    border: 1.5px solid; font-size: 14.5px; line-height: 1.75;
+  }
+  .advice-block.green { background: var(--yes-bg); border-color: var(--yes-border); color: var(--yes-text); }
+  .advice-block.amber { background: var(--caveat-bg); border-color: var(--caveat-border); color: var(--caveat-text); }
+  .advice-block.red   { background: var(--no-bg); border-color: var(--no-border); color: var(--no-text); }
+  .advice-block.blue  { background: var(--electric-light); border-color: rgba(0,119,204,0.3); color: var(--text-mid); }
+  .advice-block strong { font-weight: 600; }
+
+  .floor-grid { display: grid; gap: 8px; margin-bottom: 12px; }
+  .floor-row {
+    display: flex; align-items: center; gap: 14px;
+    padding: 12px 16px; background: var(--bg-card2);
+    border: 1.5px solid var(--border); border-radius: 10px;
+    font-size: 14px;
+  }
+  .floor-icon { font-size: 20px; flex-shrink: 0; }
+  .floor-label { font-family: 'Syne', sans-serif; font-size: 12px; font-weight: 700; color: var(--text-dark); }
+  .floor-sub { font-size: 13px; color: var(--text-mid); }
+  .floor-badge {
+    margin-left: auto; font-family: 'Syne', sans-serif; font-size: 11px; font-weight: 700;
+    padding: 4px 10px; border-radius: 100px; flex-shrink: 0;
+  }
+  .floor-badge.green { background: var(--yes-bg); color: var(--yes-text); border: 1px solid var(--yes-border); }
+  .floor-badge.amber { background: var(--caveat-bg); color: var(--caveat-text); border: 1px solid var(--caveat-border); }
+  .floor-badge.red   { background: var(--no-bg); color: var(--no-text); border: 1px solid var(--no-border); }
+
+  .divider { height: 1px; background: var(--border); margin: 20px 0; }
+
+  /* OUTDOOR ADDON */
+  .outdoor-addon { margin-top: 8px; }
+  .outdoor-toggle {
+    width: 100%; padding: 14px 18px; background: var(--bg-card2);
+    border: 1.5px solid var(--border); border-radius: 12px; cursor: pointer;
+    display: flex; align-items: center; justify-content: space-between;
+    font-family: 'Syne', sans-serif; font-size: 14px; font-weight: 700;
+    color: var(--electric); text-align: left; transition: all 0.18s;
+  }
+  .outdoor-toggle:hover { background: var(--electric-light); border-color: var(--electric); }
+  .outdoor-toggle-arrow { transition: transform 0.25s; font-size: 12px; }
+  .outdoor-toggle.open .outdoor-toggle-arrow { transform: rotate(180deg); }
+  .outdoor-body { display: none; padding: 20px 0 4px; }
+  .outdoor-body.open { display: block; }
+  .outdoor-opt-grid { display: grid; grid-template-columns: repeat(2,1fr); gap: 8px; margin-bottom: 14px; }
+  @media(max-width:480px){ .outdoor-opt-grid { grid-template-columns: 1fr; } }
+  .outdoor-dist-grid { display: grid; grid-template-columns: repeat(3,1fr); gap: 8px; margin-bottom: 16px; }
+  @media(max-width:480px){ .outdoor-dist-grid { grid-template-columns: 1fr; } }
+  .sm-opt {
+    padding: 10px 12px; background: var(--bg-card2); border: 1.5px solid var(--border);
+    border-radius: 9px; cursor: pointer; transition: all 0.18s;
+    font-family: 'DM Sans', sans-serif; font-size: 13.5px; font-weight: 500;
+    color: var(--text-dark); text-align: center;
+  }
+  .sm-opt:hover { border-color: var(--electric); background: var(--electric-light); }
+  .sm-opt.selected { border-color: var(--electric); background: var(--electric-light); box-shadow: 0 0 0 1px var(--electric); }
+
+  /* NEXT STEPS */
+  .nextsteps-grid { display: grid; gap: 8px; margin-bottom: 20px; }
+  .nextstep-link { display: flex; align-items: center; gap: 12px; padding: 12px 16px; background: var(--bg-card2); border: 1.5px solid var(--border); border-radius: 11px; text-decoration: none; color: var(--text-dark); font-size: 14.5px; transition: all 0.18s; line-height: 1.3; }
+  .nextstep-link:hover { border-color: var(--electric); background: var(--electric-light); transform: translateX(3px); }
+  .nextstep-section { font-family: 'Syne', sans-serif; font-size: 10px; font-weight: 700; letter-spacing: 0.15em; text-transform: uppercase; color: var(--electric); display: block; margin-bottom: 1px; }
+  .nextstep-icon { font-size: 17px; flex-shrink: 0; width: 26px; text-align: center; }
+  .nextstep-arrow { margin-left: auto; color: var(--electric); opacity: 0.45; font-size: 14px; flex-shrink: 0; }
+
+  .btn-secondary { font-family: 'Syne', sans-serif; font-size: 13px; font-weight: 600; color: var(--text-mid); background: none; border: 1.5px solid var(--border); border-radius: 10px; padding: 11px 20px; cursor: pointer; transition: all 0.18s; text-align: center; width: 100%; }
+  .btn-secondary:hover { border-color: var(--electric); color: var(--electric); }
+
+  .tool-footer { text-align: center; margin-top: 20px; font-size: 12px; color: var(--text-light); animation: fadeDown 0.6s 0.3s ease both; }
+  .tool-footer a { color: var(--electric); text-decoration: none; }
+
+  @media(max-width:600px){
+    .tool-card,.result-card { padding: 22px 18px 20px; }
+    .tool-wrapper { padding: 20px 14px 32px; }
+    .stat-grid { grid-template-columns: 1fr 1fr; }
+  }
+</style>
+</head>
+<body>
+<div class="tool-wrapper">
+
+  <div class="tool-header">
+    <div class="tool-brand">zigbee.com.au</div>
+    <h1 class="tool-title">Mesh Signal Strength<br><span>Estimator</span></h1>
+    <p class="tool-subtitle">Tell us about your home and we'll calculate how many Zigbee router devices you need — and exactly where to place them.</p>
+  </div>
+
+  <div class="progress-wrap" id="progressWrap">
+    <div class="progress-meta">
+      <span class="progress-label" id="progressLabel">Your Home</span>
+      <span class="progress-count" id="progressCount">Step 1</span>
+    </div>
+    <div class="progress-track">
+      <div class="progress-fill" id="progressFill" style="width:0%"></div>
+    </div>
+  </div>
+
+  <div id="toolArea"></div>
+
+  <div class="tool-footer">
+    Built for beginners by <a href="https://zigbee.com.au">zigbee.com.au</a> — your Zigbee smart home guide.
+  </div>
+</div>
+
+<script>
+// ── STATE ──
+const S = {
+  homeType: null,       // apartment|single|multi|commercial|outdoor
+  areaM2: null,         // number (m²)
+  areaUnit: 'metric',   // metric|imperial
+  floors: null,         // 1|2|3|4 (number)
+  material: null,       // lightweight|mixed|brick|concrete|metal
+  hubFloor: null,       // ground|middle|top (multi only)
+  hubPosition: null,    // central|corner|entry|notyet
+  devices: null,        // under10|10to25|25to50|over50
+  // outdoor addon
+  outdoorType: null,    // garden|garage|shed|pool
+  outdoorDist: null,    // under10|10to20|over20
+};
+
+// Total steps varies by home type
+function totalSteps() {
+  if (S.homeType === 'multi') return 7;
+  return 6;
+}
+
+function updateProgress(step) {
+  const total = totalSteps();
+  const pct = ((step - 1) / total) * 100;
+  document.getElementById('progressFill').style.width = pct + '%';
+  document.getElementById('progressCount').textContent = `Step ${step} of ${total}`;
+}
+
+// ── MATERIAL DATA ──
+const materials = {
+  lightweight: { label: 'Lightweight / Plasterboard', sub: 'Drywall, timber frame, gyprock, plasterboard', emoji: '🟢', rangeMin: 15, rangeMax: 20, penalty: 0, pips: 5, color: '#5A9A6A', tipKey: 'lightweight' },
+  mixed:       { label: 'Mixed / Standard',            sub: 'Combination of materials, some brick, some plaster', emoji: '🟡', rangeMin: 12, rangeMax: 15, penalty: 1, pips: 3, color: '#D4960A', tipKey: 'mixed' },
+  brick:       { label: 'Brick',                       sub: 'Single brick, double brick, cavity brick — any brick', emoji: '🟠', rangeMin: 8,  rangeMax: 12, penalty: 2, pips: 2, color: '#D46A0A', tipKey: 'brick' },
+  concrete:    { label: 'Concrete / Masonry',          sub: 'Reinforced concrete, concrete block, stone, Hebel', emoji: '🔴', rangeMin: 5,  rangeMax: 8,  penalty: 3, pips: 1, color: '#E8003D', tipKey: 'concrete' },
+  metal:       { label: 'Metal Heavy',                 sub: 'Metal cladding, steel frame, foil insulation, shed', emoji: '🔴', rangeMin: 3,  rangeMax: 6,  penalty: 3, pips: 1, color: '#C0003A', tipKey: 'metal' },
+};
+
+const materialTips = {
+  lightweight: 'Signal travels well through plasterboard and timber — you have the most flexibility in router placement. Place routers where they\'re most convenient and you\'ll still get good coverage.',
+  mixed:       'In a mixed-material home, signal strength varies room to room. Prioritise router placement in or near rooms with heavier walls — corridors and open-plan areas will look after themselves.',
+  brick:       'Brick significantly reduces Zigbee range — plan your routers to work through <strong>doorways and hallways</strong> rather than through walls where possible. A router in a central hallway is worth two routers in the corners of rooms.',
+  concrete:    'Concrete and masonry are the toughest materials for Zigbee. <strong>Do not rely on signal passing through concrete walls</strong> — place routers to create line-of-sight hops through doorways. You may need more routers than this estimate suggests if rooms are heavily segmented.',
+  metal:       'Metal is the most challenging environment for Zigbee. Foil insulation, steel frames and metal cladding can block signal almost entirely. <strong>Every room or zone likely needs its own router.</strong> If you have foil-backed insulation in the ceiling, signals between floors will be severely impacted.',
+};
+
+// ── CALCULATION ENGINE ──
+function calculate() {
+  const mat = materials[S.material] || materials.mixed;
+  const baseRange = (mat.rangeMin + mat.rangeMax) / 2;
+
+  // Floor area in m²
+  let areaM2 = S.areaM2 || 100;
+
+  // Force concrete for apartments
+  if (S.homeType === 'apartment') {
+    S.material = S.material || 'concrete';
+  }
+
+  // Estimate dimensions at 1.5:1 ratio
+  const width = Math.sqrt(areaM2 / 1.5);
+  const length = width * 1.5;
+
+  // Hub position penalty — treat as larger effective area
+  let effectiveArea = areaM2;
+  if (S.hubPosition === 'corner' || S.hubPosition === 'entry') effectiveArea *= 1.5;
+
+  const effWidth  = Math.sqrt(effectiveArea / 1.5);
+  const effLength = effWidth * 1.5;
+
+  // Routers needed on hub floor (hub covers some area)
+  const hubFloorRouters = Math.max(0, Math.ceil(effLength / baseRange) * Math.ceil(effWidth / baseRange) - 1);
+
+  // Floor penalty for other floors
+  const floors = S.floors || 1;
+  let totalRouters = hubFloorRouters;
+  const floorBreakdown = [];
+
+  // Hub floor
+  const hubFloorName = S.hubFloor || 'ground';
+  floorBreakdown.push({ name: floorName(hubFloorName, floors), isHub: true, routers: hubFloorRouters });
+
+  if (floors > 1) {
+    // Other floors get 40% range penalty per floor away
+    for (let f = 1; f < floors; f++) {
+      const floorRange = baseRange * (1 - 0.4 * f);
+      const floorRouters = Math.ceil(effLength / Math.max(floorRange, 3)) * Math.ceil(effWidth / Math.max(floorRange, 3));
+      totalRouters += floorRouters;
+      floorBreakdown.push({ name: floorLabel(f, hubFloorName, floors), isHub: false, routers: floorRouters });
+    }
+  }
+
+  // Device density bonus
+  if (S.devices === '25to50') totalRouters = Math.max(totalRouters, totalRouters + 1);
+  if (S.devices === 'over50') totalRouters = Math.max(totalRouters, totalRouters + Math.ceil(floors * 1.5));
+
+  // Commercial gets +50% routers
+  if (S.homeType === 'commercial') totalRouters = Math.ceil(totalRouters * 1.5);
+
+  // Clamp minimum
+  if (S.homeType === 'apartment') totalRouters = Math.max(totalRouters, 1);
+  totalRouters = Math.max(totalRouters, 0);
+
+  return { baseRange, mat, totalRouters, floorBreakdown, width: Math.round(length), height: Math.round(width) };
+}
+
+function floorName(pos, total) {
+  if (total <= 1) return 'Ground floor (hub here)';
+  if (pos === 'ground') return 'Ground floor (hub here)';
+  if (pos === 'middle') return 'Middle floor (hub here)';
+  if (pos === 'top') return `Top floor (hub here)`;
+  return 'Hub floor';
+}
+
+function floorLabel(offset, hubPos, total) {
+  if (total === 2) {
+    return hubPos === 'ground' ? 'Upper floor' : 'Ground floor';
+  }
+  if (total === 3) {
+    if (hubPos === 'ground') return offset === 1 ? 'Middle floor' : 'Top floor';
+    if (hubPos === 'middle') return offset === 1 ? 'Top floor' : 'Ground floor';
+    if (hubPos === 'top') return offset === 1 ? 'Middle floor' : 'Ground floor';
+  }
+  return `Floor ${offset + 1}`;
+}
+
+function routersBadgeClass(n) {
+  if (n === 0) return 'green';
+  if (n <= 2)  return 'amber';
+  return 'red';
+}
+
+// ── AREA LABELS ──
+const areaOptions = [
+  { m2: 50,  label_m: 'Under 50 m²',    label_f: 'Under 540 sq ft',    desc: 'Studio or small apartment' },
+  { m2: 75,  label_m: '50–100 m²',      label_f: '540–1,080 sq ft',    desc: 'Medium apartment or small house' },
+  { m2: 125, label_m: '100–150 m²',     label_f: '1,080–1,614 sq ft',  desc: 'Average family home' },
+  { m2: 200, label_m: '150–250 m²',     label_f: '1,614–2,691 sq ft',  desc: 'Larger family home' },
+  { m2: 300, label_m: '250 m²+',        label_f: '2,691 sq ft+',       desc: 'Large home or small commercial' },
+];
+
+// ── RENDER STEPS ──
+
+function renderQ1() {
+  updateProgress(1);
+  document.getElementById('progressLabel').textContent = 'Home Type';
+  document.getElementById('toolArea').innerHTML = `
+  <div class="tool-card">
+    <div class="card-eyebrow">Step 1</div>
+    <div class="card-question">What type of space are you setting up?</div>
+    <div class="card-hint">This shapes how we calculate coverage and router placement.</div>
+    <div class="options-grid cols-1">
+      ${opt('apartment',   '🏢', 'Apartment / Unit',           'Flat, unit, condo — typically concrete construction', S.homeType)}
+      ${opt('single',      '🏡', 'Single storey house',        'All rooms on one level', S.homeType)}
+      ${opt('multi',       '🏘️', 'Multi-storey house',         '2 or more floors', S.homeType)}
+      ${opt('commercial',  '🏭', 'Commercial space / Office',  'Office, shop, warehouse, clinic', S.homeType)}
+      ${opt('outdoor',     '🌿', 'Outdoor area',               'Garden, patio, garage — extending from inside', S.homeType)}
+    </div>
+    <div class="nav-row">
+      <span></span>
+      <button class="btn-next" id="btnN1" onclick="goQ2()" ${S.homeType?'':'disabled'}>Next →</button>
+    </div>
+  </div>`;
+  bindOpts(v => { S.homeType = v; document.getElementById('btnN1').disabled = false; });
+}
+
+function renderQ2() {
+  updateProgress(2);
+  document.getElementById('progressLabel').textContent = 'Floor Area';
+  const unit = S.areaUnit;
+  document.getElementById('toolArea').innerHTML = `
+  <div class="tool-card">
+    <div class="card-eyebrow">Step 2</div>
+    <div class="card-question">What is the floor area of your space?</div>
+    <div class="card-hint">Approximate is fine — we're calculating coverage zones, not exact blueprints.</div>
+    <div class="unit-toggle">
+      <button class="unit-btn ${unit==='metric'?'active':''}" onclick="setUnit('metric')">m²</button>
+      <button class="unit-btn ${unit==='imperial'?'active':''}" onclick="setUnit('imperial')">sq ft</button>
+    </div>
+    <div class="area-grid" id="areaGrid">
+      ${areaOptions.map((a,i) => `
+        <button class="opt-btn${S.areaM2===a.m2?' selected':''}" onclick="selectArea(${a.m2},this)">
+          <span style="flex:1">
+            <strong>${unit==='metric'?a.label_m:a.label_f}</strong>
+            <span class="opt-sub">${a.desc}</span>
+          </span>
+          <span class="opt-check"></span>
+        </button>
+      `).join('')}
+    </div>
+    <div class="nav-row">
+      <button class="btn-back" onclick="renderQ1()">← Back</button>
+      <button class="btn-next" id="btnN2" onclick="goQ3()" ${S.areaM2?'':'disabled'}>Next →</button>
+    </div>
+  </div>`;
+}
+
+function setUnit(u) {
+  S.areaUnit = u;
+  renderQ2();
+}
+
+function selectArea(m2, btn) {
+  S.areaM2 = m2;
+  document.querySelectorAll('#areaGrid .opt-btn').forEach(b => b.classList.remove('selected'));
+  btn.classList.add('selected');
+  document.getElementById('btnN2').disabled = false;
+}
+
+function renderQ3() {
+  // Q3: floors (multi only) OR material
+  if (S.homeType === 'multi') {
+    updateProgress(3);
+    document.getElementById('progressLabel').textContent = 'Floors';
+    document.getElementById('toolArea').innerHTML = `
+    <div class="tool-card">
+      <div class="card-eyebrow">Step 3</div>
+      <div class="card-question">How many floors does your home have?</div>
+      <div class="card-hint">Include all habitable levels — don't count the roof cavity or basement unless you're putting devices there.</div>
+      <div class="options-grid cols-2">
+        ${opt('2','🏠','2 floors','Ground + upper floor',S.floors)}
+        ${opt('3','🏠','3 floors','Ground + two upper floors',S.floors)}
+        ${opt('4','🏠','4+ floors','Three or more upper floors',S.floors)}
+      </div>
+      <div class="nav-row">
+        <button class="btn-back" onclick="renderQ2()">← Back</button>
+        <button class="btn-next" id="btnN3" onclick="goQ4()" ${S.floors?'':'disabled'}>Next →</button>
+      </div>
+    </div>`;
+    bindOpts(v => { S.floors = parseInt(v); document.getElementById('btnN3').disabled = false; });
+  } else {
+    S.floors = 1;
+    renderQ4();
+  }
+}
+
+function renderQ4() {
+  const step = S.homeType === 'multi' ? 4 : 3;
+  updateProgress(step);
+  document.getElementById('progressLabel').textContent = 'Building Material';
+
+  // Pre-select concrete for apartments
+  if (S.homeType === 'apartment' && !S.material) S.material = 'concrete';
+
+  const matHTML = Object.entries(materials).map(([key, m]) => {
+    const pips = Array.from({length:5},(_,i) =>
+      `<span class="signal-pip${i < m.pips?' active':''}" style="color:${m.color}"></span>`
+    ).join('');
+    return `
+    <button class="opt-btn${S.material===key?' selected':''}" data-val="${key}" onclick="selectMat('${key}',this)">
+      <span class="opt-emoji">${m.emoji}</span>
+      <span style="flex:1">
+        <strong>${m.label}</strong>
+        <span class="opt-sub">${m.sub}</span>
+        <span class="signal-bar" style="margin-top:6px">${pips}</span>
+      </span>
+      <span class="opt-check"></span>
+    </button>`;
+  }).join('');
+
+  document.getElementById('toolArea').innerHTML = `
+  <div class="tool-card">
+    <div class="card-eyebrow">Step ${step}</div>
+    <div class="card-question">What are your walls mainly made of?</div>
+    <div class="card-hint">Choose the material that best describes <strong>most of your internal walls</strong>. The signal pips show how well Zigbee travels through each material.
+    ${S.homeType==='apartment'?'<br><strong style="color:var(--zigbee-red)">We\'ve pre-selected Concrete for apartments — change if yours is different.</strong>':''}</div>
+    <div class="options-grid cols-1">${matHTML}</div>
+    <div class="nav-row">
+      <button class="btn-back" onclick="${S.homeType==='multi'?'renderQ3()':'renderQ2()'}">← Back</button>
+      <button class="btn-next" id="btnN4" onclick="goQ5()" ${S.material?'':'disabled'}>Next →</button>
+    </div>
+  </div>`;
+}
+
+function selectMat(key, btn) {
+  S.material = key;
+  document.querySelectorAll('.opt-btn').forEach(b => b.classList.remove('selected'));
+  btn.classList.add('selected');
+  document.getElementById('btnN4').disabled = false;
+}
+
+function renderQ5() {
+  // For multi-storey: ask hub floor first
+  if (S.homeType === 'multi') {
+    updateProgress(5);
+    document.getElementById('progressLabel').textContent = 'Hub Floor';
+    const floorOpts = [
+      { v:'ground', e:'⬇️', l:'Ground floor', s:'Bottom level of your home' },
+      S.floors >= 3 ? { v:'middle', e:'↕️', l:'Middle floor', s:'Best central position for multi-storey' } : null,
+      { v:'top',    e:'⬆️', l:'Top floor',    s:'Upper level of your home' },
+      { v:'notyet', e:'❓', l:'Not set up yet', s:'I\'m planning ahead' },
+    ].filter(Boolean);
+
+    document.getElementById('toolArea').innerHTML = `
+    <div class="tool-card">
+      <div class="card-eyebrow">Step 5</div>
+      <div class="card-question">Which floor is your Zigbee hub on?</div>
+      <div class="card-hint">The hub's floor position has a big impact on how many routers you'll need on other floors.</div>
+      <div class="options-grid cols-1">
+        ${floorOpts.map(o => opt(o.v, o.e, o.l, o.s, S.hubFloor)).join('')}
+      </div>
+      <div class="nav-row">
+        <button class="btn-back" onclick="renderQ4()">← Back</button>
+        <button class="btn-next" id="btnN5a" onclick="renderQ5b()" ${S.hubFloor?'':'disabled'}>Next →</button>
+      </div>
+    </div>`;
+    bindOpts(v => { S.hubFloor = v; document.getElementById('btnN5a').disabled = false; });
+  } else {
+    S.hubFloor = 'ground';
+    renderQ5b();
+  }
+}
+
+function renderQ5b() {
+  const step = S.homeType === 'multi' ? 6 : (S.homeType==='multi'?6:4);
+  const stepNum = S.homeType === 'multi' ? 6 : 4;
+  updateProgress(stepNum);
+  document.getElementById('progressLabel').textContent = 'Hub Position';
+  document.getElementById('toolArea').innerHTML = `
+  <div class="tool-card">
+    <div class="card-eyebrow">Step ${stepNum}</div>
+    <div class="card-question">Where on that floor is your hub positioned?</div>
+    <div class="card-hint">A centrally placed hub gives the most even coverage. A corner hub means signal has to travel further to reach the opposite end.</div>
+    <div class="options-grid cols-1">
+      ${opt('central', '🎯', 'Central — middle of the floor',     'Best position — signal radiates evenly in all directions', S.hubPosition)}
+      ${opt('corner',  '📐', 'One end or corner of the home',     'Common — hub placed with the TV cabinet or office desk', S.hubPosition)}
+      ${opt('entry',   '🚪', 'Near the front door / entry',       'Often where the internet router lives', S.hubPosition)}
+      ${opt('notyet',  '❓', 'Not set up yet — planning ahead',   'We\'ll calculate based on a central position', S.hubPosition)}
+    </div>
+    <div class="nav-row">
+      <button class="btn-back" onclick="${S.homeType==='multi'?'renderQ5()':'renderQ4()'}">← Back</button>
+      <button class="btn-next" id="btnN5b" onclick="renderQ6()" ${S.hubPosition?'':'disabled'}>Next →</button>
+    </div>
+  </div>`;
+  bindOpts(v => { S.hubPosition = v; document.getElementById('btnN5b').disabled = false; });
+}
+
+function renderQ6() {
+  const stepNum = S.homeType === 'multi' ? 7 : 5;
+  updateProgress(stepNum);
+  document.getElementById('progressLabel').textContent = 'Devices';
+  document.getElementById('toolArea').innerHTML = `
+  <div class="tool-card">
+    <div class="card-eyebrow">Step ${stepNum}</div>
+    <div class="card-question">How many Zigbee devices are you planning?</div>
+    <div class="card-hint">Include sensors, bulbs, plugs, switches — anything Zigbee. More devices means more mesh traffic, which means more routers help.</div>
+    <div class="options-grid cols-2">
+      ${opt('under10', '🌱', 'Starter — under 10',   'Just getting started', S.devices)}
+      ${opt('10to25',  '🏡', 'Moderate — 10 to 25',  'A room or two covered', S.devices)}
+      ${opt('25to50',  '🏘️', 'Growing — 25 to 50',   'Most of the home', S.devices)}
+      ${opt('over50',  '🏙️', 'Full home — 50+',      'Whole home automation', S.devices)}
+    </div>
+    <div class="nav-row">
+      <button class="btn-back" onclick="renderQ5b()">← Back</button>
+      <button class="btn-next" id="btnN6" onclick="renderResult()" ${S.devices?'':'disabled'}>See My Results →</button>
+    </div>
+  </div>`;
+  bindOpts(v => { S.devices = v; document.getElementById('btnN6').disabled = false; });
+}
+
+// ── RESULT ──
+function renderResult() {
+  updateProgress(totalSteps() + 1);
+  document.getElementById('progressLabel').textContent = 'Your Results';
+  document.getElementById('progressCount').textContent = 'Complete!';
+  document.getElementById('progressFill').style.width = '100%';
+
+  const calc = calculate();
+  const mat = calc.mat;
+  const totalRouters = calc.totalRouters;
+  const routerColor = totalRouters === 0 ? 'green' : totalRouters <= 3 ? 'amber' : 'red';
+
+  // Hub position advice
+  const hubPosAdvice = {
+    central: 'Your hub is centrally placed — the ideal position. Signal radiates evenly in all directions from here.',
+    corner:  'Your hub is in a corner or at one end of the home. This means the far end of your home is up to twice as far from the hub — you\'ll need routers in the middle of the home to bridge the gap.',
+    entry:   'Your hub is near the front door — a common position since that\'s where the internet router usually lives. If your home extends mainly in one direction from the entry, plan routers to push coverage toward the far end.',
+    notyet:  'We\'ve calculated based on a central position. When you install your hub, aim for as central a location as possible — it makes the biggest single difference to your network quality.',
+  };
+
+  // Device density note
+  const deviceNote = {
+    under10:  'With under 10 devices, your mesh traffic is light. Even a minimal router setup will handle this comfortably.',
+    '10to25': 'At 10–25 devices your network is growing — the router count above gives you solid coverage with room to expand.',
+    '25to50': 'At 25–50 devices, a strong mesh backbone matters. Don\'t skimp on routers — a device that drops off because of poor signal is more frustrating than the cost of an extra plug.',
+    over50:   'At 50+ devices you\'re building a serious network. Prioritise dedicated router devices (smart plugs running permanently) over bulbs — bulbs are poor mesh routers as they\'re often switched off.',
+  };
+
+  // Floor breakdown HTML
+  const floorHTML = calc.floorBreakdown.length > 1 ? `
+    <div class="advice-section">
+      <div class="advice-title">Router breakdown by floor</div>
+      <div class="floor-grid">
+        ${calc.floorBreakdown.map(f => `
+          <div class="floor-row">
+            <span class="floor-icon">${f.isHub ? '📡' : '📶'}</span>
+            <span>
+              <div class="floor-label">${f.name}</div>
+              <div class="floor-sub">${f.isHub ? 'Hub provides base coverage' : `${f.routers} router${f.routers!==1?'s':''} recommended`}</div>
+            </span>
+            <span class="floor-badge ${routersBadgeClass(f.routers)}">${f.isHub && f.routers===0?'Hub only':`${f.routers} router${f.routers!==1?'s':''}`}</span>
+          </div>
+        `).join('')}
+      </div>
+    </div>` : '';
+
+  document.getElementById('toolArea').innerHTML = `
+  <div class="result-card">
+    <div style="font-family:'Syne',sans-serif;font-size:11px;font-weight:700;letter-spacing:0.15em;text-transform:uppercase;color:var(--electric);margin-bottom:10px;">Your Mesh Estimate</div>
+    <div class="result-headline">You need approximately <span>${totalRouters}</span> router device${totalRouters!==1?'s':''}</div>
+    <div class="result-context">${homeTypeLabel()} · ${mat.label} walls · ${S.areaM2}m² · ${S.floors} floor${S.floors>1?'s':''}</div>
+
+    <div class="stat-grid">
+      <div class="stat-card">
+        <div class="stat-value ${routerColor}">${totalRouters}</div>
+        <div class="stat-label">Router devices needed</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-value">${mat.rangeMin}–${mat.rangeMax}m</div>
+        <div class="stat-label">Effective range per hop</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-value">${Math.round(calc.width)}×${Math.round(calc.height)}m</div>
+        <div class="stat-label">Estimated floor dimensions</div>
+      </div>
+    </div>
+
+    <div class="advice-section">
+      <div class="advice-title">Signal range in your home</div>
+      <div class="advice-block ${mat.penalty===0?'green':mat.penalty===1?'amber':mat.penalty>=2?'red':'amber'}">
+        📡 In your <strong>${mat.label.toLowerCase()}</strong> home, expect an effective Zigbee range of <strong>${mat.rangeMin}–${mat.rangeMax} metres per hop</strong> — compared to the theoretical 20m in open air. ${mat.penalty >= 2 ? 'This is significantly reduced from ideal — plan your router positions carefully.' : mat.penalty === 1 ? 'This is moderately reduced — a little planning goes a long way.' : 'This is close to ideal — you have good signal flexibility.'}
+      </div>
+    </div>
+
+    <div class="advice-section">
+      <div class="advice-title">Hub placement</div>
+      <div class="advice-block blue">🏠 ${hubPosAdvice[S.hubPosition] || hubPosAdvice.notyet}</div>
+    </div>
+
+    ${floorHTML}
+
+    <div class="advice-section">
+      <div class="advice-title">Material-specific advice</div>
+      <div class="advice-block ${mat.penalty===0?'green':mat.penalty===1?'amber':'red'}">
+        🧱 ${materialTips[mat.tipKey]}
+      </div>
+    </div>
+
+    <div class="advice-section">
+      <div class="advice-title">Device count</div>
+      <div class="advice-block blue">📱 ${deviceNote[S.devices]}</div>
+    </div>
+
+    <div class="advice-block amber" style="margin-bottom:20px;">
+      ⚠️ <strong>Universal tip:</strong> Large metal appliances (fridges, washing machines, ovens), fish tanks, and thick water pipes all absorb or reflect 2.4GHz signal. Avoid placing routers directly behind or beside these — route your mesh around them where possible.
+    </div>
+
+    ${S.homeType === 'commercial' ? `
+    <div class="advice-block red" style="margin-bottom:20px;">
+      🏭 <strong>Commercial note:</strong> Commercial spaces often have additional challenges — suspended metal ceilings, concrete pillars, and heavy equipment. Our estimate adds 50% more routers to account for this. Consider a site survey before purchasing in bulk.
+    </div>` : ''}
+
+    <div class="divider"></div>
+
+    <!-- OUTDOOR ADDON -->
+    <div class="outdoor-addon">
+      <button class="outdoor-toggle" id="outdoorToggle" onclick="toggleOutdoor()">
+        🌿 Extending outdoors? Get outdoor extension advice
+        <span class="outdoor-toggle-arrow">▼</span>
+      </button>
+      <div class="outdoor-body" id="outdoorBody">
+        <div style="font-family:'Syne',sans-serif;font-size:13px;font-weight:700;color:var(--text-mid);margin-bottom:10px;">What's outside?</div>
+        <div class="outdoor-opt-grid" id="outdoorTypeGrid">
+          ${['🌱 Garden / Patio','🚗 Garage','🏚️ Shed','🏊 Pool area'].map((l,i) => {
+            const vals = ['garden','garage','shed','pool'];
+            return `<button class="sm-opt${S.outdoorType===vals[i]?' selected':''}" onclick="setOutdoorType('${vals[i]}',this)">${l}</button>`;
+          }).join('')}
+        </div>
+        <div style="font-family:'Syne',sans-serif;font-size:13px;font-weight:700;color:var(--text-mid);margin-bottom:10px;">How far from the house?</div>
+        <div class="outdoor-dist-grid" id="outdoorDistGrid">
+          ${[['under10','Under 10m'],['10to20','10–20m'],['over20','Over 20m']].map(([v,l]) =>
+            `<button class="sm-opt${S.outdoorDist===v?' selected':''}" onclick="setOutdoorDist('${v}',this)">${l}</button>`
+          ).join('')}
+        </div>
+        <div id="outdoorAdvice"></div>
+      </div>
+    </div>
+
+    <div class="divider"></div>
+    <div class="advice-title" style="margin-bottom:10px;">Learn more on zigbee.com.au</div>
+    <div class="nextsteps-grid">
+      <a class="nextstep-link" href="https://zigbee.com.au/plan/mesh-design" target="_blank" rel="noopener">
+        <span class="nextstep-icon">🕸️</span>
+        <span><span class="nextstep-section">Plan</span>Mesh network design — full guide</span>
+        <span class="nextstep-arrow">→</span>
+      </a>
+      <a class="nextstep-link" href="https://zigbee.com.au/plan/device-placement" target="_blank" rel="noopener">
+        <span class="nextstep-icon">📍</span>
+        <span><span class="nextstep-section">Plan</span>Where to place Zigbee devices</span>
+        <span class="nextstep-arrow">→</span>
+      </a>
+      <a class="nextstep-link" href="https://zigbee.com.au/build/6-steps" target="_blank" rel="noopener">
+        <span class="nextstep-icon">🔨</span>
+        <span><span class="nextstep-section">Build</span>6 steps to build your Zigbee network</span>
+        <span class="nextstep-arrow">→</span>
+      </a>
+      <a class="nextstep-link" href="https://zigbee.com.au/fix" target="_blank" rel="noopener">
+        <span class="nextstep-icon">🔧</span>
+        <span><span class="nextstep-section">Fix</span>Troubleshooting mesh and signal issues</span>
+        <span class="nextstep-arrow">→</span>
+      </a>
+    </div>
+
+    <div class="divider"></div>
+    <button class="btn-secondary" onclick="resetTool()">↺ Start Over</button>
+  </div>`;
+}
+
+function homeTypeLabel() {
+  const labels = { apartment:'Apartment', single:'Single storey', multi:'Multi-storey', commercial:'Commercial', outdoor:'Outdoor' };
+  return labels[S.homeType] || 'Home';
+}
+
+// ── OUTDOOR ADDON ──
+function toggleOutdoor() {
+  const btn  = document.getElementById('outdoorToggle');
+  const body = document.getElementById('outdoorBody');
+  btn.classList.toggle('open');
+  body.classList.toggle('open');
+}
+
+function setOutdoorType(val, btn) {
+  S.outdoorType = val;
+  document.querySelectorAll('#outdoorTypeGrid .sm-opt').forEach(b => b.classList.remove('selected'));
+  btn.classList.add('selected');
+  showOutdoorAdvice();
+}
+
+function setOutdoorDist(val, btn) {
+  S.outdoorDist = val;
+  document.querySelectorAll('#outdoorDistGrid .sm-opt').forEach(b => b.classList.remove('selected'));
+  btn.classList.add('selected');
+  showOutdoorAdvice();
+}
+
+function showOutdoorAdvice() {
+  if (!S.outdoorType || !S.outdoorDist) return;
+  const div = document.getElementById('outdoorAdvice');
+  const typeAdvice = {
+    garden: 'Gardens and patios are relatively Zigbee-friendly — open air means minimal signal obstruction. However, <strong>outdoor devices must be rated IP65 or higher</strong> for weather protection.',
+    garage: 'Garages present a mixed challenge — the wall between house and garage (often brick or concrete) is the main obstacle. <strong>Place a router just inside the garage door</strong> to bridge the gap from the house network.',
+    shed:   'Sheds are often metal — either corrugated iron or metal frame — which severely blocks Zigbee. <strong>A dedicated router inside the shed is almost always necessary</strong>, even for small sheds close to the house.',
+    pool:   'Pool areas work well for Zigbee — open air with minimal obstructions. The main consideration is <strong>IP68-rated devices</strong> near water and UV-resistant enclosures for any equipment in direct sun.',
+  };
+  const distAdvice = {
+    under10: 'At under 10m, a single router placed near the exterior wall of the house can often bridge the gap — especially with lightweight or mixed wall construction.',
+    '10to20': 'At 10–20m you\'ll almost certainly need a dedicated outdoor router device placed midway or near the outdoor area. A weatherproof smart plug with permanent power works well here.',
+    over20:   'At over 20m, plan for <strong>at least one outdoor router</strong> — possibly two if your building material is brick or concrete. Check that your outdoor router device itself is IP65+ rated and has a stable power source.',
+  };
+
+  div.innerHTML = `
+    <div class="advice-block blue" style="margin-top:4px;">
+      🌿 <strong>${S.outdoorType.charAt(0).toUpperCase()+S.outdoorType.slice(1)}:</strong> ${typeAdvice[S.outdoorType]}
+      <br><br>
+      📏 <strong>Distance (${S.outdoorDist==='under10'?'under 10m':S.outdoorDist==='10to20'?'10–20m':'over 20m'}):</strong> ${distAdvice[S.outdoorDist]}
+    </div>`;
+}
+
+// ── HELPERS ──
+function opt(val, emoji, label, sub, current) {
+  return `<button class="opt-btn${current==val?' selected':''}" data-val="${val}">
+    <span class="opt-emoji">${emoji}</span>
+    <span style="flex:1"><strong>${label}</strong><span class="opt-sub">${sub}</span></span>
+    <span class="opt-check"></span>
+  </button>`;
+}
+
+function bindOpts(cb) {
+  document.querySelectorAll('.opt-btn[data-val]').forEach(btn => {
+    btn.addEventListener('click', () => {
+      document.querySelectorAll('.opt-btn[data-val]').forEach(b => b.classList.remove('selected'));
+      btn.classList.add('selected');
+      cb(btn.dataset.val);
+    });
+  });
+}
+
+// ── NAV HELPERS ──
+function goQ2() { if (S.homeType) renderQ2(); }
+function goQ3() { if (S.areaM2)  renderQ3(); }
+function goQ4() { renderQ4(); }
+function goQ5() { renderQ5(); }
+
+function resetTool() {
+  Object.keys(S).forEach(k => S[k] = null);
+  S.areaUnit = 'metric';
+  document.getElementById('progressFill').style.width = '0%';
+  renderQ1();
+}
+
+// ── INIT ──
+renderQ1();
+</script>
+</body>
+</html>
